@@ -13,6 +13,6 @@ RUN pnpm install --no-frozen-lockfile
 
 COPY src .
 
-EXPOSE 3000
+EXPOSE 30002
 
-CMD ["pnpm", "dev", "-H", "0.0.0.0", "-p", "3000"]
+CMD ["pnpm", "dev", "-H", "0.0.0.0", "-p", "30002"]

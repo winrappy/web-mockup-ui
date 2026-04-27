@@ -1,9 +1,21 @@
 import { NextResponse } from 'next/server'
 
-import { appendTrafficLog, clearTrafficLogs, readTrafficLogs } from '@/lib/local-mock/server-store'
+import {
+  appendTrafficLog,
+  clearTrafficLogs,
+  readNginxTrafficLogs,
+  readTrafficLogs,
+} from '@/lib/local-mock/server-store'
 
 export async function GET() {
-  const logs = await readTrafficLogs()
+  const [appLogs, nginxLogs] = await Promise.all([readTrafficLogs(), readNginxTrafficLogs()])
+  const logs = [...appLogs, ...nginxLogs]
+    .sort((a, b) => {
+      const left = a.occurredAt ? new Date(a.occurredAt).getTime() : 0
+      const right = b.occurredAt ? new Date(b.occurredAt).getTime() : 0
+      return right - left
+    })
+    .slice(0, 200)
   return NextResponse.json(logs)
 }
 

@@ -1,9 +1,11 @@
 'use client'
 
 import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, Check, ChevronRight, ClipboardCopy, FlaskConical, Plus, Search, Trash2 } from 'lucide-react'
+import { Check, ChevronRight, ClipboardCopy, FlaskConical, Plus, Search, Trash2 } from 'lucide-react'
 
 import { RulesEditor } from '@/components/local-mock/rules-editor'
+import { HostMappingPanel, NginxHostMapping } from '@/components/reverse-proxy/host-mapping-panel'
+import { TrafficLogPanel } from '@/components/reverse-proxy/traffic-log-panel'
 import { SidePanel } from '@/components/local-mock/side-panel'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +15,7 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import type { TrafficLogEntry } from '@/lib/local-mock/server-store'
 import {
@@ -110,12 +113,36 @@ function PanelButton({ active, icon: Icon, label, onClick, tone }: PanelButtonPr
 }
 
 export default function Page() {
+  const [nginxMappings, setNginxMappings] = useState<NginxHostMapping[]>([])
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'mock' | 'gateway'>('mock')
+
+  const loadNginxMappings = () =>
+    fetch('/api/nginx-mapping', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => setNginxMappings(Array.isArray(data) ? data : []))
+      .catch(() => setNginxMappings([]))
+
+  useEffect(() => {
+    void loadNginxMappings()
+  }, [])
+
+  const saveNginxMappings = async (mappings: Array<{ port: string; serverName: string }>) => {
+    const response = await fetch('/api/nginx-mapping', {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ mappings }),
+    })
+
+    const data = await response.json()
+    setNginxMappings(Array.isArray(data) ? data : [])
+  }
   const [store, setStore] = useState<MockStore>(defaultStore)
   const [hasLoadedStore, setHasLoadedStore] = useState(false)
   const [hostInput, setHostInput] = useState('')
   const [isHostPanelOpen, setIsHostPanelOpen] = useState(false)
   const [isTestPanelOpen, setIsTestPanelOpen] = useState(false)
-  const [isTrafficPanelOpen, setIsTrafficPanelOpen] = useState(false)
   const [addApiPanel, setAddApiPanel] = useState<{ hostId: string } | null>(null)
   const [newApiPath, setNewApiPath] = useState('')
   const [newApiMethod, setNewApiMethod] = useState<ApiMethod>('GET')
@@ -230,7 +257,7 @@ export default function Page() {
     void loadTrafficLogs()
     const intervalId = window.setInterval(() => {
       void loadTrafficLogs()
-    }, 1500)
+    }, 500)
 
     return () => {
       isActive = false
@@ -284,6 +311,8 @@ export default function Page() {
           void appendTrafficLog({
             id: uid(),
             method,
+            occurredAt: new Date().toISOString(),
+            outcome: 'mock',
             rule: `${matchedHost.host}${matchedPath.path}`,
             source: 'browser',
             statusCode: matchedData.statusCode,
@@ -580,6 +609,9 @@ export default function Page() {
     setIsSending(true)
     try {
       const startedAt = performance.now()
+      const parsedTarget = new URL(target)
+      const gatewayUrl = `${parsedTarget.pathname}${parsedTarget.search}`
+      const requestMethod = selectedTestPreset?.methodLabel ?? 'GET'
 
       if (selectedTestPreset) {
         testOverrideRef.current = {
@@ -589,8 +621,12 @@ export default function Page() {
         }
       }
 
-      const response = await fetch(target, {
-        method: selectedTestPreset?.methodLabel ?? 'GET',
+      const response = await fetch(gatewayUrl, {
+        method: requestMethod,
+        headers: {
+          'x-local-mock-host': parsedTarget.hostname,
+          'x-local-mock-proto': parsedTarget.protocol.replace(':', ''),
+        },
       })
       const text = await response.text()
       const responseTimeMs = Math.round(performance.now() - startedAt)
@@ -708,112 +744,137 @@ export default function Page() {
         </section>
 
         <div className="grid grid-cols-1 gap-5">
-          <Card className="border-black/10 bg-white/88 shadow-xl backdrop-blur-md">
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="w-full max-w-md">
+          <Tabs
+            value={activeWorkspaceTab}
+            onValueChange={(value) => setActiveWorkspaceTab(value as 'mock' | 'gateway')}
+            className="gap-5"
+          >
+            <div className="flex justify-start">
+              <TabsList className="h-auto rounded-2xl bg-white/78 p-1 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.45)]">
+                <TabsTrigger value="mock" className="rounded-xl px-4 py-2.5">
+                  Mock Workspace
+                </TabsTrigger>
+                <TabsTrigger value="gateway" className="rounded-xl px-4 py-2.5">
+                  Reverse Proxy
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent value="mock">
+              <Card className="border-black/10 bg-white/88 shadow-xl backdrop-blur-md">
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="w-full max-w-md">
                 <div className="flex items-center gap-3 rounded-2xl border border-white/70 bg-white/78 px-4 py-3 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.45)]">
                   <Search className="size-4 text-zinc-500" />
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search host, API path, or mock data"
-                    className="h-auto border-0 bg-transparent px-0 py-0 shadow-none focus-visible:ring-0"
+                    className="h-auto rounded-xl border border-zinc-200/80 bg-white px-3 py-2 shadow-sm focus-visible:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-200"
                   />
                 </div>
+                  </div>
+                  <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+                    <PanelButton
+                      active={isHostPanelOpen}
+                      icon={Plus}
+                      label="Add Host"
+                      tone="amber"
+                      onClick={() => setIsHostPanelOpen((prev) => !prev)}
+                    />
+                    <PanelButton
+                      active={isTestPanelOpen}
+                      icon={FlaskConical}
+                      label="Test Request"
+                      tone="cyan"
+                      onClick={() => setIsTestPanelOpen((prev) => !prev)}
+                    />
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <RulesEditor
+                    hosts={filteredHosts}
+                    openDataIds={openDataIds}
+                    openHostIds={openHostIds}
+                    openPathIds={openPathIds}
+                    onAddMockData={openAddDataPanel}
+                    onAddPath={openAddApiPanel}
+                    onDataContentTypeChange={(hostId, pathId, dataId, value) =>
+                      updateMockData(hostId, pathId, dataId, (data) => ({ ...data, contentType: value }))
+                    }
+                    onDataDelayChange={(hostId, pathId, dataId, value) =>
+                      updateMockData(hostId, pathId, dataId, (data) => ({
+                        ...data,
+                        delayMs: Number.isNaN(value) ? 0 : value,
+                      }))
+                    }
+                    onDataNameChange={(hostId, pathId, dataId, value) =>
+                      updateMockData(hostId, pathId, dataId, (data) => ({ ...data, name: value }))
+                    }
+                    onDataResponseChange={(hostId, pathId, dataId, value) =>
+                      updateMockData(hostId, pathId, dataId, (data) => ({ ...data, responseBody: value }))
+                    }
+                    onDataStatusCodeChange={(hostId, pathId, dataId, value) =>
+                      updateMockData(hostId, pathId, dataId, (data) => ({
+                        ...data,
+                        statusCode: Number.isNaN(value) ? 200 : value,
+                      }))
+                    }
+                    onHostNameChange={(hostId, value) => {
+                      const nextHost = normalizeHost(value)
+                      if (!nextHost) return
+                      updateHost(hostId, (host) => ({ ...host, host: nextHost }))
+                    }}
+                    onPathNameChange={(hostId, pathId, value) =>
+                      updatePath(hostId, pathId, (path) => {
+                        const nextPath = normalizePath(value)
+                        return { ...path, name: nextPath, path: nextPath }
+                      })
+                    }
+                    onPathMethodChange={(hostId, pathId, value) =>
+                      updatePath(hostId, pathId, (path) => ({ ...path, method: value }))
+                    }
+                    onRemoveData={removeMockData}
+                    onRemoveHost={removeHost}
+                    onRemovePath={removePath}
+                    onToggleData={(dataId, isOpen) =>
+                      setOpenDataIds((prev) => toggleExpandedId(prev, dataId, isOpen))
+                    }
+                    onToggleDataEnabled={setExclusiveMockDataEnabled}
+                    onToggleHost={(hostId, isOpen) =>
+                      setOpenHostIds((prev) => toggleExpandedId(prev, hostId, isOpen))
+                    }
+                    onToggleHostEnabled={(hostId, checked) =>
+                      updateHost(hostId, (host) => ({ ...host, enabled: checked }))
+                    }
+                    onTogglePath={(pathId, isOpen) =>
+                      setOpenPathIds((prev) => toggleExpandedId(prev, pathId, isOpen))
+                    }
+                    onTogglePathEnabled={(hostId, pathId, checked) =>
+                      updatePath(hostId, pathId, (path) => ({ ...path, enabled: checked }))
+                    }
+                    onUseTestPath={(hostId, pathId) => openTestRequestForSelection(hostId, pathId)}
+                    onUseTestMockData={(hostId, pathId, dataId) =>
+                      openTestRequestForSelection(hostId, pathId, dataId)
+                    }
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="gateway">
+              <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+                <HostMappingPanel mappings={nginxMappings} onSave={saveNginxMappings} />
+                <TrafficLogPanel
+                  logs={trafficLogs}
+                  onClear={() => {
+                    void getNativeFetch()('/api/traffic-logs', { method: 'DELETE' })
+                    setTrafficLogs([])
+                  }}
+                />
               </div>
-              <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-3">
-                <PanelButton
-                  active={isHostPanelOpen}
-                  icon={Plus}
-                  label="Add Host"
-                  tone="amber"
-                  onClick={() => setIsHostPanelOpen((prev) => !prev)}
-                />
-                <PanelButton
-                  active={isTestPanelOpen}
-                  icon={FlaskConical}
-                  label="Test Request"
-                  tone="cyan"
-                  onClick={() => setIsTestPanelOpen((prev) => !prev)}
-                />
-                <PanelButton
-                  active={isTrafficPanelOpen}
-                  icon={Activity}
-                  label="Traffic"
-                  tone="violet"
-                  onClick={() => setIsTrafficPanelOpen((prev) => !prev)}
-                />
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <RulesEditor
-                hosts={filteredHosts}
-                openDataIds={openDataIds}
-                openHostIds={openHostIds}
-                openPathIds={openPathIds}
-                onAddMockData={openAddDataPanel}
-                onAddPath={openAddApiPanel}
-                onDataContentTypeChange={(hostId, pathId, dataId, value) =>
-                  updateMockData(hostId, pathId, dataId, (data) => ({ ...data, contentType: value }))
-                }
-                onDataDelayChange={(hostId, pathId, dataId, value) =>
-                  updateMockData(hostId, pathId, dataId, (data) => ({
-                    ...data,
-                    delayMs: Number.isNaN(value) ? 0 : value,
-                  }))
-                }
-                onDataNameChange={(hostId, pathId, dataId, value) =>
-                  updateMockData(hostId, pathId, dataId, (data) => ({ ...data, name: value }))
-                }
-                onDataResponseChange={(hostId, pathId, dataId, value) =>
-                  updateMockData(hostId, pathId, dataId, (data) => ({ ...data, responseBody: value }))
-                }
-                onDataStatusCodeChange={(hostId, pathId, dataId, value) =>
-                  updateMockData(hostId, pathId, dataId, (data) => ({
-                    ...data,
-                    statusCode: Number.isNaN(value) ? 200 : value,
-                  }))
-                }
-                onHostNameChange={(hostId, value) => {
-                  const nextHost = normalizeHost(value)
-                  if (!nextHost) return
-                  updateHost(hostId, (host) => ({ ...host, host: nextHost }))
-                }}
-                onPathNameChange={(hostId, pathId, value) =>
-                  updatePath(hostId, pathId, (path) => {
-                    const nextPath = normalizePath(value)
-                    return { ...path, name: nextPath, path: nextPath }
-                  })
-                }
-                onPathMethodChange={(hostId, pathId, value) =>
-                  updatePath(hostId, pathId, (path) => ({ ...path, method: value }))
-                }
-                onRemoveData={removeMockData}
-                onRemoveHost={removeHost}
-                onRemovePath={removePath}
-                onToggleData={(dataId, isOpen) =>
-                  setOpenDataIds((prev) => toggleExpandedId(prev, dataId, isOpen))
-                }
-                onToggleDataEnabled={setExclusiveMockDataEnabled}
-                onToggleHost={(hostId, isOpen) =>
-                  setOpenHostIds((prev) => toggleExpandedId(prev, hostId, isOpen))
-                }
-                onToggleHostEnabled={(hostId, checked) =>
-                  updateHost(hostId, (host) => ({ ...host, enabled: checked }))
-                }
-                onTogglePath={(pathId, isOpen) =>
-                  setOpenPathIds((prev) => toggleExpandedId(prev, pathId, isOpen))
-                }
-                onTogglePathEnabled={(hostId, pathId, checked) =>
-                  updatePath(hostId, pathId, (path) => ({ ...path, enabled: checked }))
-                }
-                onUseTestPath={(hostId, pathId) => openTestRequestForSelection(hostId, pathId)}
-                onUseTestMockData={(hostId, pathId, dataId) =>
-                  openTestRequestForSelection(hostId, pathId, dataId)
-                }
-              />
-            </CardContent>
-          </Card>
+            </TabsContent>
+          </Tabs>
         </div>
       </div>
 
@@ -824,11 +885,17 @@ export default function Page() {
         onClose={() => setIsHostPanelOpen(false)}
         colorScheme="amber"
       >
-        <Input
-          value={hostInput}
-          onChange={(e) => setHostInput(e.target.value)}
-          placeholder="for example api.example.com"
-        />
+        <div className="rounded-[1.5rem] border border-amber-300/80 bg-white/88 p-3 shadow-[0_18px_38px_-26px_rgba(180,83,9,0.55)]">
+          <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.24em] text-amber-900/70">
+            Host
+          </label>
+          <Input
+            value={hostInput}
+            onChange={(e) => setHostInput(e.target.value)}
+            placeholder="for example api.example.com"
+            className="border-amber-300 bg-white shadow-sm focus-visible:ring-amber-400"
+          />
+        </div>
         <Button
           onClick={() => {
             addHost()
@@ -1087,61 +1154,6 @@ export default function Page() {
         </Button>
       </SidePanel>
 
-      <SidePanel
-        title="Traffic Logs"
-        description="Recent requests that matched active mock rules."
-        isOpen={isTrafficPanelOpen}
-        onClose={() => setIsTrafficPanelOpen(false)}
-        colorScheme="violet"
-      >
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-zinc-600">Total logs: {trafficLogs.length}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void getNativeFetch()('/api/traffic-logs', { method: 'DELETE' })
-              setTrafficLogs([])
-            }}
-            disabled={trafficLogs.length === 0}
-          >
-            Clear Logs
-          </Button>
-        </div>
-
-        {trafficLogs.length === 0 ? (
-          <div className="rounded-md border border-dashed border-zinc-300 p-3 text-sm text-zinc-600">
-            No traffic yet. Logs will appear here when requests hit mock rules.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {trafficLogs.map((log) => (
-              <div key={log.id} className="rounded-md border border-zinc-200 bg-white/90 p-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-violet-100 px-1.5 py-0.5 font-semibold text-violet-900">
-                    {log.method}
-                  </span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 font-semibold ${
-                      log.source === 'server'
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-cyan-100 text-cyan-900'
-                    }`}
-                  >
-                    {log.source}
-                  </span>
-                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-900">
-                    {log.statusCode}
-                  </span>
-                  <span className="ml-auto text-zinc-500">{log.timestamp}</span>
-                </div>
-                <p className="mt-1 break-all text-zinc-700">{log.url}</p>
-                <p className="mt-1 font-medium text-zinc-800">rule: {log.rule}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </SidePanel>
     </main>
   )
 }

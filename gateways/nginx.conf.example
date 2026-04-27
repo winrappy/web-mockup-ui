@@ -1,0 +1,14 @@
+events {}
+
+http {
+    sendfile on;
+
+    server {
+        listen 80;
+        server_name webtest.xyz;
+
+        location / {
+            proxy_pass http://host.docker.internal:8888;
+        }
+    }
+}

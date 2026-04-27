@@ -1,5 +1,3 @@
-'use client'
-
 export const API_METHODS = ['GET', 'POST', 'PUT', 'DELETE'] as const
 
 export type ApiMethod = (typeof API_METHODS)[number]

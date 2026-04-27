@@ -25,14 +25,14 @@ yarn install
 Start the development server:
 
 ```bash
-pnpm dev
+pnpm dev -p 30002
 # or
-npm run dev
+npm run dev -- -p 30002
 # or
-yarn dev
+yarn dev -p 30002
 ```
 
-Open your browser and go to [http://localhost:{HOST_PORT}](http://localhost:{HOST_PORT})
+Open your browser and go to [http://localhost:30002](http://localhost:30002)
 
 ---
 
@@ -51,4 +51,16 @@ Open your browser and go to [http://localhost:{HOST_PORT}](http://localhost:{HOS
   docker-compose down
   ```
 
-Open your browser and go to [http://localhost:{HOST_PORT}](http://localhost:{HOST_PORT})
+Open the web UI at [http://localhost:30002](http://localhost:30002)
+
+Gateway requests should go through nginx on port `80`, for example:
+
+```bash
+curl -H 'Host: customer-profile-internal-inquiry' http://127.0.0.1/api/v1/report/pnd53/inquiry
+```
+
+or when `/etc/hosts` already maps the hostname:
+
+```bash
+curl http://customer-profile-internal-inquiry/api/v1/report/pnd53/inquiry
+```

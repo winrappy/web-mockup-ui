@@ -1,0 +1,13 @@
+[
+  {
+    "id": "69c39f7e-41b0-4719-99b8-2ab38ca13259",
+    "method": "POST",
+    "occurredAt": "2026-04-27T10:01:01.357Z",
+    "outcome": "mock",
+    "rule": "customer-profile-internal-inquiry/api/v1/report/pnd53/inquiry",
+    "source": "server",
+    "statusCode": 200,
+    "timestamp": "10:01:01 AM",
+    "url": "http://customer-profile-internal-inquiry/api/v1/report/pnd53/inquiry"
+  }
+]

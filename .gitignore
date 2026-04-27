@@ -10,6 +10,7 @@ next.user-config.*
 
 # Environment variables
 .env
+nginx.conf
 
 # Common ignores
 node_modules/

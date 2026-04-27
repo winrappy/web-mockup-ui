@@ -5,16 +5,29 @@ services:
       dockerfile: Dockerfile
     container_name: web_mockup_ui
     ports:
-      - "${HOST_PORT:-3000}:${CONTAINER_PORT:-3000}"
+      - "${HOST_PORT:-30002}:${CONTAINER_PORT:-30002}"
     environment:
       NODE_ENV: development
+      NGINX_GATEWAY_ORIGIN: "${NGINX_GATEWAY_ORIGIN:-http://nginx:80}"
       WATCHPACK_POLLING: "true"
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "1000"
     volumes:
       - ./src:/app
+      - ./gateways:/app/gateways
       - /app/node_modules
       - /app/.next
-    command: pnpm dev -H 0.0.0.0 -p ${CONTAINER_PORT:-3000}
+    command: pnpm dev -H 0.0.0.0 -p ${CONTAINER_PORT:-30002}
     stdin_open: true
     tty: true
+  
+  nginx:
+    image: nginx:stable
+    container_name: web_mockup_ui_nginx_proxy
+    ports:
+      - "80:80"
+    volumes:
+      - ./gateways:/etc/nginx
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # ให้ container มองเห็น host machine
+    restart: unless-stopped
