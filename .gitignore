@@ -16,3 +16,6 @@ nginx.conf
 node_modules/
 .next/
 .DS_Store
+
+gateways/logs/
+src/data/
