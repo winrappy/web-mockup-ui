@@ -11,6 +11,7 @@ next.user-config.*
 # Environment variables
 .env
 nginx.conf
+*.bp
 
 # Common ignores
 node_modules/
@@ -19,3 +20,4 @@ node_modules/
 
 gateways/logs/
 src/data/
+src/.pnpm-store/

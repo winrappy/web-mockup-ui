@@ -9,10 +9,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
 
 COPY src/package.json src/pnpm-lock.yaml ./
-RUN pnpm install --no-frozen-lockfile
+RUN pnpm install --no-frozen-lockfile --ignore-scripts
 
 COPY src .
 
-EXPOSE 30002
+EXPOSE 18888
 
-CMD ["pnpm", "dev", "-H", "0.0.0.0", "-p", "30002"]
+CMD ["./node_modules/.bin/next", "dev", "-H", "0.0.0.0", "-p", "18888"]

@@ -20,7 +20,12 @@ async function collectConfigFiles(dir: string): Promise<string[]> {
         return collectConfigFiles(fullPath)
       }
 
-      if (entry.isFile() && entry.name.endsWith('.conf') && !entry.name.endsWith('.example.conf')) {
+      if (
+        entry.isFile() &&
+        entry.name.endsWith('.conf') &&
+        !entry.name.endsWith('.example.conf') &&
+        !entry.name.endsWith('.runtime.conf')
+      ) {
         return [fullPath]
       }
 
@@ -57,7 +62,7 @@ export async function saveNginxMappings(mappings: NginxGatewayMapping[]) {
             proxy_set_header X-Forwarded-Host $host;
             proxy_set_header X-Forwarded-Proto $scheme;
             proxy_set_header X-Gateway-Upstream $gateway_upstream;
-            proxy_pass http://web:30002;
+            proxy_pass http://web:18888;
         }
     }`,
     )

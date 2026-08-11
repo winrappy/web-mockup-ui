@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: web_mockup_ui
     ports:
-      - "${HOST_PORT:-30002}:${CONTAINER_PORT:-30002}"
+      - "${HOST_PORT:-30002}:${CONTAINER_PORT:-18888}"
     environment:
       NODE_ENV: development
       NGINX_GATEWAY_ORIGIN: "${NGINX_GATEWAY_ORIGIN:-http://nginx:80}"
@@ -13,11 +13,24 @@ services:
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "1000"
     volumes:
-      - ./src:/app
+      - ./src/app:/app/app
+      - ./src/components:/app/components
+      - ./src/lib:/app/lib
+      - ./src/hooks:/app/hooks
+      - ./src/public:/app/public
+      - ./src/styles:/app/styles
+      - ./src/data:/app/data
+      - ./src/components.json:/app/components.json
+      - ./src/eslint.config.mjs:/app/eslint.config.mjs
+      - ./src/next-env.d.ts:/app/next-env.d.ts
+      - ./src/next.config.mjs:/app/next.config.mjs
+      - ./src/package.json:/app/package.json
+      - ./src/postcss.config.mjs:/app/postcss.config.mjs
+      - ./src/pnpm-lock.yaml:/app/pnpm-lock.yaml
+      - ./src/tsconfig.json:/app/tsconfig.json
       - ./gateways:/app/gateways
-      - /app/node_modules
       - /app/.next
-    command: pnpm dev -H 0.0.0.0 -p ${CONTAINER_PORT:-30002}
+    command: ./node_modules/.bin/next dev -H 0.0.0.0 -p ${CONTAINER_PORT:-18888}
     stdin_open: true
     tty: true
   
@@ -27,7 +40,9 @@ services:
     ports:
       - "80:80"
     volumes:
-      - ./gateways:/etc/nginx
+      - ./gateways/nginx.runtime.conf:/etc/nginx/nginx.conf
+      - ./gateways/conf.d:/etc/nginx/conf.d
+      - ./gateways/logs:/etc/nginx/logs
     extra_hosts:
       - "host.docker.internal:host-gateway"  # ให้ container มองเห็น host machine
     restart: unless-stopped
